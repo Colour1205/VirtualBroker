@@ -1,0 +1,81 @@
+# ============================
+# Secrets & Credentials (CRITICAL for real-money trading)
+# ============================
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+secrets/
+credentials/
+*api_key*
+*secret*
+
+# ============================
+# Python Bytecode, Caches & Environments
+# ============================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+ENV/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# ============================
+# Local NoSQL & Market Data Storage
+# ============================
+data/
+db_data/
+mongodb_data/
+redis_data/
+dump.rdb
+*.aof
+*.bson
+*.parquet
+*.feather
+*.h5
+*.hdf5
+*.csv
+*.ndjson
+*.db
+*.sqlite
+*.sqlite3
+
+# ============================
+# Trading Logs, Backtest Outputs & Runtime State
+# ============================
+logs/
+*.log
+backtests/
+reports/
+artifacts/
+tmp/
+temp/
+
+# ============================
+# IDE & Editor Settings
+# ============================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ============================
+# OS Metadata
+# ============================
+.DS_Store
+Thumbs.db
+Desktop.ini

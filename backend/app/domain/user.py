@@ -1,7 +1,12 @@
+from backend.app.domain.portfolio import Portfolio
+from backend.app.domain.value_objects.id import Id
+from backend.app.domain.value_objects.money import Money
+
+
 class User:
-    """the user class. For simplicity purposes, all child classes of User can only override methods but not adding methods
-    """
-    def __init__(self):
-        self.user_id = Id.generate()
+    """User entity holding identity, portfolio, and cash balance."""
+
+    def __init__(self, user_id: str | None = None, balance: Money | int | float = 0):
+        self.user_id = user_id or Id.generate()
         self.portfolio = Portfolio()
-        self.balance = 0
+        self.balance = balance if isinstance(balance, Money) else Money(balance)

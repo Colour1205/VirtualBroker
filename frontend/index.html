@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#131722"><title>Trading desk · VirtualBroker</title>
+  <link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/terminal.css">
+  <script type="module" src="/terminal.js"></script>
+</head>
+<body data-view="desk">
+<header class="topbar" id="topbar">
+  <a class="brand" href="#desk" aria-label="VirtualBroker trading desk"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span class="brand-name">VirtualBroker</span></a>
+  <nav id="main-nav" aria-label="Main navigation"><a href="#desk">Terminal</a><a href="#portfolio">Portfolio</a><a href="#strategies">Strategies</a><a href="#backtest">Strategy lab</a></nav>
+  <div id="chart-controls" class="tb-group chart-controls">
+    <span class="tb-sep" aria-hidden="true"></span>
+    <div id="search-box" class="search-box">
+      <span class="search-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4.5 4.5"/></svg></span>
+      <input id="instrument-search" type="search" role="combobox" aria-label="Search stocks by ticker or name" placeholder="Search" autocomplete="off" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results">
+      <div role="listbox" aria-label="Simulated instruments" id="search-results" hidden></div>
+    </div>
+    <span class="tb-sep" aria-hidden="true"></span>
+    <div id="timeframes" class="tf-group" role="group" aria-label="Timeframe">
+      <button type="button" data-tf="1m" aria-pressed="false">1m</button><button type="button" data-tf="5m" aria-pressed="false">5m</button><button type="button" data-tf="15m" aria-pressed="false">15m</button><button type="button" data-tf="1h" aria-pressed="false">1h</button><button type="button" data-tf="4h" aria-pressed="false">4h</button><button type="button" data-tf="1d" aria-pressed="false" title="Daily candles">D</button><button type="button" data-tf="1w" aria-pressed="false" title="Weekly candles">W</button>
+      <span class="tf-more"><select id="interval-select" class="interval-select" aria-label="Candle size"><option value="1m" title="Each candle covers 1 minute.">1m</option><option value="5m" title="Each candle covers 5 minutes.">5m</option><option value="15m" title="Each candle covers 15 minutes.">15m</option><option value="30m" title="Each candle covers 30 minutes.">30m</option><option value="1h" title="Each candle covers 1 hour.">1h</option><option value="4h" title="Each candle covers 4 hours.">4h</option><option value="1d" title="Each candle covers 1 day.">1D</option><option value="1w" title="Each candle covers 1 week.">1W</option><option value="1mo" title="Each candle covers 1 month.">1mo</option><option value="1y" title="Each candle covers 1 year.">1Y</option></select><svg class="caret" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    </div>
+    <span class="tb-sep" aria-hidden="true"></span>
+    <div id="chart-bar" class="chart-bar"></div>
+  </div>
+  <div class="tb-right">
+    <div class="mode-switch" id="mode-switch" role="group" aria-label="Trading mode"><button type="button" data-mode="paper">Paper</button><button type="button" data-mode="live">Live</button><button type="button" data-mode="debug">Debug</button></div>
+    <span class="live-clock"><i></i><time id="clock">Connecting…</time></span>
+    <button type="button" id="theme-toggle" class="icon-btn" aria-label="Switch to light theme" title="Toggle light and dark theme"><span aria-hidden="true">☾</span></button>
+  </div>
+</header>
+<p id="mode-banner" class="mode-banner" role="status" hidden></p>
+<p id="status" class="status" role="status" hidden></p>
+<main>
+  <h1 id="page-title" class="sr-only">Trading desk</h1>
+  <section id="desk" aria-label="Trading desk">
+    <div id="chart-toolbar" class="rail" role="toolbar" aria-orientation="vertical" aria-label="Drawing tools"></div>
+    <div class="chart-col">
+      <section class="chart-panel" aria-label="Price chart">
+        <div class="chart-head">
+          <strong id="symbol">—</strong><span id="exchange" class="exchange"></span><span id="company" class="company">Loading</span>
+          <span class="chart-numbers"><strong id="price" class="price">—</strong><span id="change" class="delta"></span></span>
+        </div>
+        <div class="plot"><canvas id="chart" aria-label="Price and volume"></canvas></div>
+        <dl class="chart-stats" id="stats" hidden></dl>
+        <div class="chart-foot">
+          <div id="ranges" class="range-group" role="group" aria-label="Range"><button type="button" data-range="1D" aria-pressed="false">1D</button><button type="button" data-range="5D" aria-pressed="false">5D</button><button type="button" data-range="1M" aria-pressed="false">1M</button><button type="button" data-range="3M" aria-pressed="false">3M</button><button type="button" data-range="6M" aria-pressed="false">6M</button><button type="button" data-range="YTD" aria-pressed="false">YTD</button><button type="button" data-range="1Y" aria-pressed="false">1Y</button><button type="button" data-range="5Y" aria-pressed="false">5Y</button><button type="button" data-range="All" aria-pressed="false">All</button></div>
+          <span id="chart-foot-tools" class="foot-tools"></span>
+          <time id="clock-chart" class="foot-clock"></time>
+        </div>
+      </section>
+      <section class="bottom-dock" id="bottom-dock" aria-label="Account panel">
+        <div class="dock-tabs" role="tablist" aria-label="Account panel">
+          <button type="button" role="tab" id="tab-portfolio" data-dock="portfolio" aria-controls="dock-portfolio" aria-selected="true">Portfolio</button>
+          <button type="button" role="tab" id="tab-positions" data-dock="positions" aria-controls="dock-positions" aria-selected="false">Positions</button>
+          <button type="button" role="tab" id="tab-history" data-dock="history" aria-controls="dock-history" aria-selected="false">Trade history</button>
+          <select id="order-filter" aria-label="Filter orders"><option value="all">All orders</option><option value="new">Open</option><option value="filled">Filled</option><option value="cancelled">Cancelled</option></select>
+          <button type="button" id="dock-collapse" class="icon-btn" aria-label="Collapse panel" aria-expanded="true" title="Collapse panel"><svg class="caret" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+        <div class="dock-body">
+          <div id="dock-portfolio" class="dock-panel overview" role="tabpanel" aria-labelledby="tab-portfolio">
+            <div class="overview-value">
+              <span class="lbl">Total portfolio value</span><strong id="home-equity">—</strong>
+              <p><b id="home-return">—</b> <span id="range-description"></span></p>
+              <div class="periods" id="periods" role="group" aria-label="Portfolio performance period">
+                <button type="button" data-period="1D" aria-pressed="true">1D</button><button type="button" data-period="1W" aria-pressed="false">1W</button><button type="button" data-period="1M" aria-pressed="false">1M</button><button type="button" data-period="3M" aria-pressed="false">3M</button><button type="button" data-period="1Y" aria-pressed="false">1Y</button><button type="button" data-period="ALL" aria-pressed="false">All</button>
+              </div>
+            </div>
+            <div class="performance-plot"><canvas id="performance" aria-label="Portfolio profit and loss in USD"></canvas></div>
+          </div>
+          <div id="dock-positions" class="dock-panel" role="tabpanel" aria-labelledby="tab-positions" hidden><div id="positions"></div></div>
+          <div id="dock-history" class="dock-panel" role="tabpanel" aria-labelledby="tab-history" hidden><div id="history"></div></div>
+        </div>
+      </section>
+    </div>
+    <aside class="right-dock" aria-label="Watchlist and order ticket">
+      <section class="watch" aria-label="Watchlist">
+        <div class="dock-head"><button type="button" class="collapse-btn" data-collapse="watch-body" aria-expanded="true"><svg class="caret" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Watchlist</span></button></div>
+        <div id="watch-body">
+          <div class="watch-cols" aria-hidden="true"><span>Symbol</span><span>Last</span><span>Chg</span><span>Chg%</span></div>
+          <div id="markets" class="watchlist" aria-label="Select an instrument"></div>
+        </div>
+      </section>
+      <section class="ticket" aria-label="Order ticket">
+        <div class="dock-head"><button type="button" class="collapse-btn" data-collapse="ticket-form" aria-expanded="true"><svg class="caret" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="ticket-title">Order ticket</span></button></div>
+        <form id="ticket-form">
+          <div class="sides" role="group" aria-label="Order side"><button type="button" data-side="buy" aria-pressed="true">Buy</button><button type="button" data-side="sell" aria-pressed="false">Sell</button></div>
+          <div class="field"><label for="type">Order type</label><select id="type"><option value="market">Market</option><option value="limit">Limit</option><option value="stop">Stop</option><option value="stop_limit">Stop-limit</option></select></div>
+          <div class="field"><div class="quantity-label"><label for="quantity">Quantity</label><button type="button" id="max-quantity" disabled>Max</button></div><div class="quantity"><button type="button" id="less" aria-label="Decrease quantity">−</button><input type="number" id="quantity" min="0.00000001" max="1000000000" step="0.00000001" value="1" required aria-describedby="share-limits"><button type="button" id="more" aria-label="Increase quantity">+</button></div></div>
+          <div class="field" id="limit-field" hidden><label for="limit">Limit price (USD)</label><input type="number" id="limit" min=".00000001" step="any"></div>
+          <div class="field" id="stop-field" hidden><label for="stop">Stop price (USD)</label><input type="number" id="stop" min=".00000001" step="any"></div>
+          <div class="facts share-limits" id="share-limits"><div><span>Can buy</span><b id="can-buy">—</b></div><div><span>Can sell</span><b id="can-sell">—</b></div></div>
+          <div class="facts ticket-summary"><div><span>Buying power</span><strong id="cash">—</strong></div><div><span>Estimated value</span><strong id="estimate">—</strong></div></div>
+          <button id="submit" class="submit" data-side="buy" disabled>Place paper order</button><p id="receipt" role="status" hidden></p>
+        </form>
+      </section>
+    </aside>
+  </section>
+  <section id="portfolio" hidden aria-label="Portfolio"><div id="metrics" class="metrics"></div><div class="section-line"><h2>Positions</h2></div><div id="portfolio-positions"></div></section>
+  <section id="strategies" hidden aria-label="Strategies">
+    <div class="section-line live-head"><h2>Live on paper</h2><button id="kill-runs" class="outline" type="button">Kill switch</button></div>
+    <form id="run-form" class="panel run-form">
+      <div><label for="run-strategy">Strategy</label><select id="run-strategy"></select></div>
+      <div><label for="run-symbol">Symbol</label><select id="run-symbol"></select></div>
+      <div><label for="run-interval">Candles</label><select id="run-interval"><option>1m</option><option selected>5m</option><option>15m</option><option>30m</option><option>1h</option></select></div>
+      <div><label for="run-params">Parameters</label><select id="run-params"><option value="">Default</option></select></div>
+      <button class="submit" type="submit">Start on paper</button>
+      <p id="run-status" class="bt-status" role="status" hidden></p>
+    </form>
+    <div id="run-list" class="run-list" aria-live="polite"></div>
+    <div class="section-line"><h2>Risk limits</h2><span class="caption" id="risk-summary"></span></div>
+    <form id="risk-form" class="panel run-form">
+      <div><label for="risk-share">Portfolio share (%)</label><input id="risk-share" type="number" min="1" max="100" step="any" placeholder="100"></div>
+      <div><label for="risk-loss">Daily loss limit (USD)</label><input id="risk-loss" type="number" min="1" step="any" placeholder="No limit"></div>
+      <div class="risk-halt"><label for="risk-halt">Halt all buying</label><input id="risk-halt" type="checkbox"></div>
+      <button class="submit" type="submit">Save limits</button>
+      <p id="risk-status" class="bt-status" role="status" hidden></p>
+    </form>
+    <div class="section-line"><h2>Strategy library</h2><div class="library-actions"><button id="import-strategy" class="outline" type="button">Import strategy…</button><input id="import-file" type="file" accept=".py,text/x-python" hidden><button id="reload-strategies" class="outline" type="button">Reload files</button></div></div>
+    <p id="import-status" class="bt-status" role="status" hidden></p>
+    <div id="strategy-list" class="strategy-grid" aria-live="polite"></div>
+    <div id="strategy-errors"></div>
+  </section>
+  <section id="backtest" hidden aria-label="Strategy lab">
+    <div id="lab-tabs" class="lab-tabs" role="tablist" aria-label="Strategy lab tools">
+      <button type="button" role="tab" data-tab="backtest" aria-selected="true" title="Replay a strategy once over a period you choose and see every trade.">Backtest</button>
+      <button type="button" role="tab" data-tab="auto_backtest" aria-selected="false" title="Test the strategy on many random slices of a longer period, to see whether it is consistently good or just lucky once.">Auto backtest</button>
+      <button type="button" role="tab" data-tab="train" aria-selected="false" title="Tune the strategy's parameters on an earlier part of the period, then check them on a later part the tuning never saw.">Train</button>
+      <button type="button" role="tab" data-tab="auto_train" aria-selected="false" title="One click: tune on the first 75% of a period, check on the last 25%, and optionally save the winner.">Auto train</button>
+    </div>
+    <div class="bt-grid lab-grid">
+      <div class="lab-side">
+        <form id="lab-form" class="panel bt-form" novalidate>
+          <h2 id="lab-heading">Backtest</h2>
+          <label for="lab-strategy">Strategy</label><select id="lab-strategy"></select>
+          <label for="lab-profile">Parameters profile</label><select id="lab-profile"></select>
+          <div class="bt-pair"><div><label for="lab-symbol">Symbol</label><select id="lab-symbol"></select></div><div><label for="lab-interval">Candles</label><select id="lab-interval"><option>1m</option><option selected>5m</option><option>15m</option><option>30m</option><option>1h</option><option>4h</option><option value="1d">1D</option><option value="1w">1W</option><option value="custom">Custom…</option></select><div id="lab-custom" class="lab-inline" hidden><input id="lab-custom-n" type="number" min="1" max="9999" step="1" value="7" aria-label="Candle size"><select id="lab-custom-unit" aria-label="Candle size unit"><option value="m">minutes</option><option value="h">hours</option><option value="d">days</option><option value="w">weeks</option></select></div></div></div>
+          <div class="bt-pair"><div><label for="lab-capital">Capital (USD)</label><input id="lab-capital" type="number" min="100" step="any" value="10000"></div><div></div></div>
+          <div class="bt-pair"><div><label for="lab-fee">Commission (bps)</label><input id="lab-fee" type="number" min="0" max="100" step="0.5" value="1"></div><div><label for="lab-slip">Slippage (bps)</label><input id="lab-slip" type="number" min="0" max="100" step="0.5" value="1"></div></div>
+          <fieldset id="lab-params" class="bt-params"><legend>Strategy parameters</legend></fieldset>
+
+          <fieldset id="lab-period" class="lab-block lab-fieldset">
+            <legend id="lab-period-title">Period</legend>
+            <div class="bt-pair"><div><label for="lab-start">Start (UTC)</label><input id="lab-start" type="datetime-local"></div><div><label for="lab-end">End (UTC)</label><input id="lab-end" type="datetime-local"></div></div>
+            <div class="bt-pair"><div><label for="lab-duration">Duration</label><div class="lab-inline"><input id="lab-duration" type="number" min="0" step="any"><select id="lab-unit" aria-label="Duration unit"><option value="minutes">minutes</option><option value="hours">hours</option><option value="days" selected>days</option><option value="weeks">weeks</option><option value="months">months</option><option value="years">years</option></select></div></div><div><label for="lab-bars">Bars</label><output id="lab-bars" class="lab-chip">—</output></div></div>
+            <div id="lab-presets" class="lab-presets" aria-label="Quick periods ending now"><button type="button" class="row-action" data-preset="86400">1D</button><button type="button" class="row-action" data-preset="604800">1W</button><button type="button" class="row-action" data-preset="2592000">1M</button><button type="button" class="row-action" data-preset="7776000">3M</button><button type="button" class="row-action" data-preset="15552000">6M</button><button type="button" class="row-action" data-preset="31536000">1Y</button></div>
+            <p id="lab-window-note" class="bt-status" role="status"></p>
+          </fieldset>
+
+          <div id="lab-auto-bt" class="lab-block" hidden>
+            <label for="lab-slice">Slice duration</label>
+            <div class="lab-inline"><input id="lab-slice" type="number" min="0" step="any" value="1"><select id="lab-slice-unit" aria-label="Slice duration unit"><option value="minutes">minutes</option><option value="hours">hours</option><option value="days" selected>days</option><option value="weeks">weeks</option><option value="months">months</option><option value="years">years</option></select></div>
+            <div class="bt-pair"><div><label for="lab-ab-iter">Iterations</label><input id="lab-ab-iter" type="number" min="1" step="1" value="20"></div><div><label for="lab-ab-seed">Seed</label><input id="lab-ab-seed" type="number" step="1" placeholder="Random"></div></div>
+          </div>
+
+          <div id="lab-train" class="lab-block" hidden>
+            <label for="lab-split">Split</label>
+            <div class="lab-inline"><input id="lab-split" type="range" min="50" max="90" step="1" value="75"><output id="lab-split-out" class="lab-chip">75%</output></div>
+            <p id="lab-split-note" class="lab-ranges"></p>
+            <div id="lab-tune" class="lab-tune"></div>
+          </div>
+
+          <div id="lab-goal-wrap" class="lab-block" hidden>
+            <label for="lab-goal">Goal</label>
+            <select id="lab-goal"><option value="sharpe">Sharpe (steady gains)</option><option value="return">Return</option><option value="return_over_drawdown">Return over drawdown</option><option value="profit_factor">Profit factor</option></select>
+          </div>
+
+          <details id="lab-advanced" class="lab-advanced" hidden>
+            <summary>Advanced</summary>
+            <div class="bt-pair"><div><label for="lab-method">Search method</label><select id="lab-method"><option value="auto">Auto</option><option value="grid">Grid</option><option value="random">Random</option></select></div><div><label for="lab-tr-iter">Iterations</label><input id="lab-tr-iter" type="number" min="1" step="1" value="200"></div></div>
+            <div class="bt-pair"><div><label for="lab-mintrades">Minimum trades</label><input id="lab-mintrades" type="number" min="0" step="1" value="5"></div><div><label for="lab-topk">Top results to keep</label><input id="lab-topk" type="number" min="1" max="50" step="1" value="5"></div></div>
+            <label for="lab-tr-seed">Seed</label><input id="lab-tr-seed" type="number" step="1" placeholder="Random">
+          </details>
+
+          <div id="lab-auto-train" class="lab-block" hidden>
+            <label for="lab-at-duration">Duration</label>
+            <div class="lab-inline"><input id="lab-at-duration" type="number" min="0" step="any" value="30"><select id="lab-at-unit" aria-label="Duration unit"><option value="hours">hours</option><option value="days" selected>days</option><option value="weeks">weeks</option><option value="months">months</option><option value="years">years</option></select></div>
+            <label for="lab-at-end">End (UTC, optional)</label><input id="lab-at-end" type="datetime-local">
+            <label class="lab-check" for="lab-at-save"><input id="lab-at-save" type="checkbox"> Save the best parameters if they hold up</label>
+          </div>
+
+          <button id="lab-run" class="submit" type="submit">Run backtest</button>
+          <p id="lab-status" class="bt-status" role="status" hidden></p>
+        </form>
+        <section class="panel lab-profiles" aria-label="Saved parameter sets">
+          <h3>Saved parameter sets</h3>
+          <div id="lab-profile-list"></div>
+        </section>
+      </div>
+      <div class="bt-results">
+        <section id="lab-job" class="panel lab-job" hidden aria-live="polite">
+          <div class="lab-job-head"><strong id="lab-job-title">Running</strong><button id="lab-cancel" type="button" class="row-action">Cancel</button></div>
+          <div class="lab-bar"><i id="lab-bar-fill"></i></div>
+          <span id="lab-job-text" class="caption"></span>
+        </section>
+        <p id="lab-empty" class="empty panel">Run a backtest to see results.</p>
+        <div id="bt-output" hidden>
+          <dl id="bt-metrics" class="bt-metrics"></dl>
+          <section class="panel bt-chart-panel" aria-label="Backtest price chart"><div id="bt-toolbar"></div><div class="plot"><canvas id="bt-chart" aria-label="Backtest price chart with trades"></canvas></div></section>
+          <section class="panel bt-chart-panel" aria-label="Equity curve"><div class="bt-chart-title">Equity curve</div><div class="plot"><canvas id="bt-equity" aria-label="Equity curve"></canvas></div></section>
+          <div class="section-line"><h2>Trades</h2></div><div id="bt-trades"></div>
+        </div>
+        <div id="lab-pane-auto_backtest" class="lab-pane" hidden></div>
+        <div id="lab-pane-train" class="lab-pane" hidden></div>
+        <div id="lab-pane-auto_train" class="lab-pane" hidden></div>
+      </div>
+    </div>
+  </section>
+</main>
+</body></html>

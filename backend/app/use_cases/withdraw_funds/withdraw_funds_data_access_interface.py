@@ -1,0 +1,3 @@
+from backend.app.use_cases.paper_account_data_access_interface import PaperAccountWriter
+
+WithdrawFundsDataAccessInterface = PaperAccountWriter

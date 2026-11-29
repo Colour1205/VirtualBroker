@@ -1,7 +1,6 @@
+from backend.app.use_cases.paper_use_case import InputBoundary
+
 from .cancel_order_input_data import CancelOrderInputData
+from .cancel_order_output_data import CancelOrderOutputData
 
-
-class CancelOrderInputBoundary:
-    def execute(self, request: CancelOrderInputData) -> None:
-        """Process the cancellation of an order."""
-        raise NotImplementedError
+CancelOrderInputBoundary = InputBoundary[CancelOrderInputData, CancelOrderOutputData]

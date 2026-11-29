@@ -1,0 +1,6 @@
+from backend.app.use_cases.paper_use_case import InputBoundary
+
+from .deposit_funds_input_data import DepositFundsInputData
+from .deposit_funds_output_data import DepositFundsOutputData
+
+DepositFundsInputBoundary = InputBoundary[DepositFundsInputData, DepositFundsOutputData]

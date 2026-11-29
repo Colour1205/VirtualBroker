@@ -1,8 +1,3 @@
-from domain.portfolio import Portfolio
+from backend.app.use_cases.paper_account_data_access_interface import PaperAccountWriter
 
-class CancelOrderDataAccessInterface:
-    def load_portfolio(self, user_id: str) -> Portfolio:
-        raise NotImplementedError
-
-    def save_portfolio(self, portfolio: Portfolio) -> None:
-        raise NotImplementedError
+CancelOrderDataAccessInterface = PaperAccountWriter

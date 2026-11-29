@@ -1,0 +1,6 @@
+from backend.app.use_cases.paper_use_case import InputBoundary
+
+from .withdraw_funds_input_data import WithdrawFundsInputData
+from .withdraw_funds_output_data import WithdrawFundsOutputData
+
+WithdrawFundsInputBoundary = InputBoundary[WithdrawFundsInputData, WithdrawFundsOutputData]

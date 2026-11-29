@@ -1,0 +1,5 @@
+from backend.app.use_cases.paper_use_case import OutputBoundary
+
+from .get_order_details_output_data import GetOrderDetailsOutputData
+
+GetOrderDetailsOutputBoundary = OutputBoundary[GetOrderDetailsOutputData]

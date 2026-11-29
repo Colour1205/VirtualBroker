@@ -1,0 +1,6 @@
+from backend.app.use_cases.paper_use_case import InputBoundary
+
+from .execute_order_input_data import ExecuteOrderInputData
+from .execute_order_output_data import ExecuteOrderOutputData
+
+ExecuteOrderInputBoundary = InputBoundary[ExecuteOrderInputData, ExecuteOrderOutputData]

@@ -1,0 +1,6 @@
+from backend.app.use_cases.paper_use_case import InputBoundary
+
+from .get_order_history_input_data import GetOrderHistoryInputData
+from .get_order_history_output_data import GetOrderHistoryOutputData
+
+GetOrderHistoryInputBoundary = InputBoundary[GetOrderHistoryInputData, GetOrderHistoryOutputData]
