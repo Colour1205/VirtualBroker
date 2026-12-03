@@ -56,6 +56,7 @@
           <button type="button" role="tab" id="tab-portfolio" data-dock="portfolio" aria-controls="dock-portfolio" aria-selected="true">Portfolio</button>
           <button type="button" role="tab" id="tab-positions" data-dock="positions" aria-controls="dock-positions" aria-selected="false">Positions</button>
           <button type="button" role="tab" id="tab-history" data-dock="history" aria-controls="dock-history" aria-selected="false">Trade history</button>
+          <button type="button" role="tab" id="tab-options" data-dock="options" aria-controls="dock-options" aria-selected="false">Options</button>
           <select id="order-filter" aria-label="Filter orders"><option value="all">All orders</option><option value="new">Open</option><option value="filled">Filled</option><option value="cancelled">Cancelled</option></select>
           <button type="button" id="dock-collapse" class="icon-btn" aria-label="Collapse panel" aria-expanded="true" title="Collapse panel"><svg class="caret" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
@@ -72,6 +73,7 @@
           </div>
           <div id="dock-positions" class="dock-panel" role="tabpanel" aria-labelledby="tab-positions" hidden><div id="positions"></div></div>
           <div id="dock-history" class="dock-panel" role="tabpanel" aria-labelledby="tab-history" hidden><div id="history"></div></div>
+          <div id="dock-options" class="dock-panel" role="tabpanel" aria-labelledby="tab-options" hidden><div id="options"></div></div>
         </div>
       </section>
     </div>

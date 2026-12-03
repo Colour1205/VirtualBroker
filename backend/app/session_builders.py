@@ -13,6 +13,10 @@ from typing import Callable, Optional
 from backend.app.app_factory import build_trading_session
 from backend.app.data_access.json_file_document_store import JsonFileDocumentStore
 from backend.app.data_access.sqlite_bar_archive import SqliteBarArchive
+from backend.app.data_access.sqlite_option_archive import SqliteOptionArchive
+from backend.app.use_cases.option_book import OptionBook
+from backend.app.interface_adapters.market_data_providers.ibkr_options import IbkrOptions
+from backend.app.interface_adapters.market_data_providers.sim_options import SimOptions
 from backend.app.use_cases.history_backfiller import HistoryBackfiller
 from backend.app.interface_adapters.market_data_providers.live_simulation import LiveSimulation, TickEngine
 from backend.app.interface_adapters.market_data_providers.price_models import resolve_price_model
@@ -54,6 +58,9 @@ class DebugSessionBuilder:
         pregenerator = SimulationPregenerator(feed, archive, lambda: list(feed.securities))
         session.threads = [TickEngine(feed), PulseClock(session, self.pulse_seconds), pregenerator]
         session.pregenerator = pregenerator
+        session.options = SimOptions(feed)
+        session.option_book = OptionBook(store, session.broker, session.options, lock=session.lock)
+        session.valuation.options = session.option_book
         session.closers.append(archive.close)
         return session
 
@@ -88,6 +95,12 @@ class _IbkrSessionBuilder:
             raise
         session.threads = [PulseClock(session, self.pulse_seconds), backfiller]
         session.backfiller = backfiller
+        option_archive = SqliteOptionArchive(self.data_dir / "market" / "options.sqlite")  # every chain fetched is kept
+        session.options = IbkrOptions(gateway, feed, archive=option_archive)
+        if self.mode != "live":  # live orders go to IBKR itself; the simulated option account is for paper trading
+            session.option_book = OptionBook(store, session.broker, session.options, lock=session.lock)
+            session.valuation.options = session.option_book
+        session.closers.append(option_archive.close)
         return session
 
 

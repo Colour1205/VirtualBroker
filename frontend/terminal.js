@@ -1,6 +1,7 @@
 import "./tips.js";
 import { ChartView, mountToolbar, appTheme } from "./chart.js";
 import { initBacktest } from "./backtest.js";
+import { initOptions } from "./options.js";
 import { drawPerformance } from "./performance.js";
 import { openStream } from "./stream.js";
 import { maxBuyQuantity, fitsQuantity } from "./sizing.js";
@@ -56,6 +57,7 @@ async function refresh() {
     const data = await api(`/api/workspace?symbol=${encodeURIComponent(symbol)}&interval=${interval}&period=${period}&bars=${streaming() ? 0 : 1}`);
     if (id !== sequence) return false;
     snapshot = data;
+    options.follow(data.symbol);
     applyMode(data.mode);
     lastTick = data.clock;
     render();
@@ -137,6 +139,7 @@ function stat(label, value, outer = "div") {
 function activeQuote() { return snapshot?.watchlist.find(q => q.symbol === symbol); }
 const priceChart = new ChartView($("chart"), { storeKey: "desk" });
 mountToolbar(priceChart, $("chart-toolbar"), { bar: $("chart-bar"), reset: $("chart-foot-tools") });
+const options = initOptions({ $, node, api, chart: priceChart });
 const streaming = () => stream.connected && liveKey === `${symbol}|${interval}` && liveBars.length > 0;
 function drawChart() {
   if (!snapshot || $("desk").hidden) return;
@@ -403,7 +406,8 @@ applyTheme(appTheme(), false);
 function showDock(name) {
   dockTab = name;
   document.querySelectorAll("[data-dock]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.dock === name)));
-  for (const id of ["portfolio", "positions", "history"]) $("dock-" + id).hidden = id !== name;
+  for (const id of ["portfolio", "positions", "history", "options"]) $("dock-" + id).hidden = id !== name;
+  options?.visible(name === "options");
   document.querySelector(".dock-tabs").dataset.tab = name;
   try { localStorage.setItem("vb.dock", name); } catch { /* ignore */ }
 }
@@ -478,6 +482,7 @@ function applyMode(next) {
 }
 function resetForMode() {
   lastDrawn.clear(); rows.clear(); liveBars = []; liveKey = ""; subscribedKey = ""; snapshot = null; chartOptions = null;
+  options.reset();
   $("markets").replaceChildren();
   return refresh();
 }

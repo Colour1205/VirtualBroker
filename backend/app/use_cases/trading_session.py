@@ -27,11 +27,13 @@ class TradingSession:
     def __init__(self, *, mode: str, feed: MarketFeedInterface, broker: TradingBrokerInterface,
                  registry: StrategyRegistryInterface, risk: PreTradeRisk, exits: PositionExits, runner,
                  performance_source: PerformanceSourceInterface, valuation: AccountValuation,
-                 lab=None, stepper: SteppedClockInterface | None = None, gateway=None):
+                 lab=None, stepper: SteppedClockInterface | None = None, gateway=None, options=None):
         self.mode, self.feed, self.broker, self.registry = mode, feed, broker, registry
         self.risk, self.exits, self.runner = risk, exits, runner
         self.performance_source, self.valuation = performance_source, valuation
         self.stepper, self.gateway, self.lab = stepper, gateway, lab
+        self.options = options  # an OptionsProviderInterface, or None where option chains are not available
+        self.option_book = None  # the option account (simulated), set by the session builder
         self.lock = RLock()
         self.threads: list = []
         self.closers: list = []  # called after the threads stop, to release files and connections
@@ -213,6 +215,11 @@ class TradingSession:
 
     def pulse(self):
         """Called several times a second by the background clock."""
+        if self.option_book is not None:  # outside the lock: it may wait on the market for a quote
+            try:
+                self.option_book.work()
+            except (ValueError, ConnectionError) as exc:
+                self._report(exc)
         with self.lock:
             if self.stepper is not None:
                 return self.advance()

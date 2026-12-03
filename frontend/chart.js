@@ -24,6 +24,8 @@ const PALETTE = ["#2962ff", "#ff9800", "#e91e63", "#9c27b0", "#00bcd4", "#8bc34a
 const SANS = '-apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif';
 const FONT = `11px ${SANS}`;
 const LEGEND_FONT = `12px ${SANS}`;
+const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+const usd = v => (v < 0 ? "−$" : "$") + compact.format(Math.abs(v));
 const TIME_STEPS = [60, 300, 900, 1800, 3600, 7200, 14400, 21600, 43200, 86400, 172800, 604800, 2592000, 7776000, 31536000];
 const dateTime = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "UTC" });
 const dateOnly = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -59,12 +61,17 @@ export class ChartView {
     this.type = saved?.type ?? options.type ?? "candles";
     this.themeName = appTheme();
     this.indicatorList = saved?.indicators ?? options.indicators ?? [{ id: "volume", uid: 1, params: {} }];
+    for (const item of this.indicatorList) {  // settings saved before an indicator gained a parameter get its default
+      for (const spec of INDICATORS[item.id]?.params ?? []) if (!(spec.key in item.params)) item.params[spec.key] = spec.value;
+    }
     this.nextUid = Math.max(1, ...this.indicatorList.map(i => i.uid)) + 1;
     this.tool = "cursor";
     this.bars = []; this.markers = []; this.markerAt = new Map();
     this.step = 60; this.barWidth = 9; this.rightOffset = 8;
     this.manual = null;  // fixed price range after the user scales the axis
     this.exits = {}; this.frozen = null;  // take-profit and stop-loss prices; frozen scale while one is dragged
+    this.levels = []; this.levelNote = "";  // outside price levels; never part of the auto scale
+    this.optionData = null; this.wallBands = [];  // the option levels behind the walls indicator, and where its bands were drawn
     this.buttons = []; this.axisTags = []; this.exitLines = [];  // rebuilt on every draw, used for hit testing
     this.pointer = null; this.drag = null; this.pending = null; this.measure = null; this.selected = null;
     this.drawings = []; this.drawingsKey = null; this.seriesKey = null; this.series = [];
@@ -412,6 +419,7 @@ export class ChartView {
     this.drawAxes(ctx, width, height);
     this.drawCrosshair(ctx, width);
     this.drawLegends(ctx);
+    this.drawWallTip(ctx);
     if (this.loadingText) {
       ctx.fillStyle = t.bg + "cc"; ctx.fillRect(0, 0, width, height);
       ctx.fillStyle = t.strong; ctx.font = `13px ${SANS}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -516,6 +524,7 @@ export class ChartView {
     const t = this.theme, pane = this.panes[0], bars = this.display, bw = this.barWidth;
     this.buttons = []; this.axisTags = []; this.exitLines = [];
     this.clipTo(ctx, pane);
+    this.drawWalls(ctx, pane);  // behind everything else, candles included
     if (this.showVolume) {
       let top = 1;
       for (let i = first; i <= last; i++) top = Math.max(top, bars[i].volume);
@@ -542,6 +551,7 @@ export class ChartView {
     }
     this.drawPosition(ctx, pane);
     this.drawExits(ctx, pane);
+    this.drawLevels(ctx, pane);
     this.drawMarkers(ctx, pane, first, last);
     this.drawDrawings(ctx, pane);
     ctx.restore();
@@ -618,6 +628,95 @@ export class ChartView {
   }
 
   // Draggable take-profit and stop-loss lines with the profit or loss the position would book if each is hit.
+  // The option walls indicator: shaded horizontal bands at the strikes with the most open interest, behind the candles.
+  setOptionData(data) { this.optionData = data; this.invalidate(); }
+  drawWalls(ctx, pane) {
+    const item = this.indicatorList.find(i => i.id === "optwalls"), data = this.optionData;
+    this.wallBands = [];
+    if (!item || !data?.strikes?.length || (data.symbol && this.title && !this.title.startsWith(data.symbol))) return;
+    const t = this.theme, spot = data.spot, p = item.params, byGex = p.rank >= 1, strikes = data.strikes;
+    let step = Infinity;
+    for (let i = 1; i < strikes.length; i++) step = Math.min(step, strikes[i].strike - strikes[i - 1].strike);
+    if (!Number.isFinite(step) || step <= 0) step = spot * 0.005;
+    const metric = (level, key) => level[key] ? (byGex ? level[key].gex : level[key].oi) : 0;
+    const biggest = Math.max(1e-9, ...strikes.flatMap(l => [metric(l, "call"), metric(l, "put")]));
+    const pick = (key, keep) => strikes.filter(l => metric(l, key) > 0 && keep(l.strike)).sort((a, b) => metric(b, key) - metric(a, key)).slice(0, p.levels);
+    ctx.font = FONT; ctx.textBaseline = "middle"; ctx.textAlign = "right";
+    for (const [key, color, keep, name] of [["call", t.down, k => k >= spot, "Call wall"], ["put", t.up, k => k <= spot, "Put wall"]]) {
+      pick(key, keep).forEach((level, rank) => {
+        const share = metric(level, key) / biggest, top = this.priceToY(pane, level.strike + step / 2), bottom = this.priceToY(pane, level.strike - step / 2);
+        const h = Math.max(3, bottom - top), mid = (top + bottom) / 2;
+        if (mid + h / 2 < pane.top || mid - h / 2 > pane.bottom) return;
+        ctx.fillStyle = color; ctx.globalAlpha = 0.03 + 0.14 * share; ctx.fillRect(0, mid - h / 2, this.plotRight, h);  // see-through: candles stay readable
+        ctx.globalAlpha = 0.16 + 0.3 * share; ctx.fillRect(0, Math.round(mid) - 0.5, this.plotRight, 1); ctx.globalAlpha = 1;
+        const side = level[key];
+        ctx.fillStyle = color; ctx.globalAlpha = 0.9;
+        ctx.fillText(`${rank === 0 ? name + "  " : ""}${this.priceFormat(level.strike)} · ${byGex ? usd(side.gex) + " GEX" : compact.format(side.oi) + " OI"}`, this.plotRight - 6, mid);
+        ctx.globalAlpha = 1;
+        if (rank === 0) this.axisTags.push({ y: mid, text: this.priceFormat(level.strike), fill: color });
+        this.wallBands.push({ top: mid - Math.max(h, 8) / 2, bottom: mid + Math.max(h, 8) / 2, name: rank === 0 ? name : `${name} #${rank + 1}`, key, level });
+      });
+    }
+    const s = data.summary, line = (price, color, label, dash) => {
+      const y = Math.round(this.priceToY(pane, price)) + 0.5;
+      if (y < pane.top || y > pane.bottom) return;
+      ctx.strokeStyle = color; ctx.globalAlpha = 0.6; ctx.lineWidth = 1.25; ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(this.plotRight, y); ctx.stroke();
+      ctx.setLineDash([]); ctx.fillStyle = color; ctx.globalAlpha = 0.9; ctx.fillText(label, this.plotRight - 6, y - 8); ctx.globalAlpha = 1;
+    };
+    if (p.maxpain && s?.max_pain) line(s.max_pain, "#9575cd", `Max pain  ${this.priceFormat(s.max_pain)}`, [2, 4]);
+    if (p.flip && s?.gamma_flip) line(s.gamma_flip, "#ffb74d", `Gamma flip  ${this.priceFormat(s.gamma_flip)}`, [6, 4]);
+    const first = data.expiries?.[0], span = data.expiries?.length ?? 1;
+    const note = [s?.atm_iv ? `IV ${(s.atm_iv * 100).toFixed(1)}% · ±${s.expected_move.toFixed(2)}` : null,
+      Number.isFinite(s?.net_gex) ? `net GEX ${usd(s.net_gex)}` : null,
+      first ? `${span} expir${span === 1 ? "y" : "ies"} from ${first.slice(4, 6)}-${first.slice(6)}` : null, data.source === "simulated" ? "simulated" : null].filter(Boolean).join(" · ");
+    ctx.fillStyle = t.text; ctx.textBaseline = "bottom"; ctx.fillText(note, this.plotRight - 6, pane.bottom - 4);
+  }
+  // Hovering a band shows everything known about that strike.
+  drawWallTip(ctx) {
+    const p = this.pointer;
+    if (!p || !this.wallBands?.length || p.x > this.plotRight || p.y > this.timeTop || this.drag) return;
+    const band = this.wallBands.find(b => p.y >= b.top && p.y <= b.bottom);
+    if (!band) return;
+    const { level, key, name } = band, side = level[key], t = this.theme, spot = this.optionData.spot;
+    const sign = n => (n < 0 ? "−" : "+") + compact.format(Math.abs(n));
+    const lines = [[`${name} · ${this.priceFormat(level.strike)} (${level.distance_pct >= 0 ? "+" : "−"}${Math.abs(level.distance_pct).toFixed(1)}% from ${this.priceFormat(spot)})`, t.strong],
+      [`GEX ${usd(side.gex)} per 1% move · notional ${usd(side.notional)}`, t.text],
+      [`OI ${compact.format(side.oi)}${Number.isFinite(side.share) ? ` (${(side.share * 100).toFixed(0)}% of all ${key}s)` : ""} · volume ${compact.format(side.volume)}`, t.text],
+      [`IV ${side.iv ? (side.iv * 100).toFixed(1) + "%" : "—"}${side.oi_change !== null && side.oi_change !== undefined ? ` · OI ${sign(side.oi_change)} since yesterday` : ""}`, t.text]];
+    const expiries = Object.entries(level.by_expiry ?? {}).filter(([, v]) => v[key] > 0).sort(([a], [b]) => a.localeCompare(b)).slice(0, 6);
+    if (expiries.length > 1) lines.push([`By expiry: ${expiries.map(([e, v]) => `${e.slice(4, 6)}-${e.slice(6)} ${compact.format(v[key])}`).join(" · ")}`, t.text]);
+    ctx.font = FONT;
+    const w = Math.max(...lines.map(([text]) => ctx.measureText(text).width)) + 20, h = lines.length * 17 + 10;
+    const x = Math.min(Math.max(p.x + 14, 4), this.plotRight - w - 4), y = Math.min(Math.max(p.y + 14, 4), this.timeTop - h - 4);
+    ctx.fillStyle = t.bg; ctx.globalAlpha = 0.95; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1;
+    ctx.strokeStyle = key === "call" ? t.down : t.up; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    lines.forEach(([text, color], i) => { ctx.fillStyle = color; ctx.fillText(text, x + 10, y + 14 + i * 17); });
+  }
+  // Horizontal reference levels (option walls, max pain, expected move). Off-screen ones pin to the edge with an arrow.
+  setLevels(levels, note = "") { this.levels = levels ?? []; this.levelNote = note; this.invalidate(); }
+  drawLevels(ctx, pane) {
+    const t = this.theme;
+    ctx.font = FONT; ctx.textBaseline = "middle";
+    for (const level of this.levels) {
+      if (!(level.price > 0)) continue;
+      const rawY = Math.round(this.priceToY(pane, level.price)) + 0.5, inside = rawY >= pane.top && rawY <= pane.bottom;
+      const y = Math.min(Math.max(rawY, pane.top + 40), pane.bottom - 9), color = level.color ?? t.line;  // pinned ones sit under the legend
+      if (inside) {
+        ctx.strokeStyle = color; ctx.lineWidth = 1.25; ctx.setLineDash(level.dash ?? [6, 4]);
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(this.plotRight, y); ctx.stroke(); ctx.setLineDash([]);
+        this.axisTags.push({ y, text: this.priceFormat(level.price), fill: color });
+      }
+      const arrow = inside ? "" : rawY < pane.top ? "▲ " : "▼ ";
+      const text = `${arrow}${level.label}  ${this.priceFormat(level.price)}`, w = ctx.measureText(text).width + 12;
+      ctx.fillStyle = color; ctx.globalAlpha = inside ? 0.92 : 0.6; ctx.fillRect(6, y - 8, w, 16); ctx.globalAlpha = 1;
+      ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.fillText(text, 12, y + 0.5);
+    }
+    if (this.levelNote) {
+      ctx.fillStyle = t.text; ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+      ctx.fillText(this.levelNote, this.plotRight - 8, pane.bottom - 4);  // away from the take-profit and stop pills at the top
+    }
+  }
   drawExits(ctx, pane) {
     const p = this.position, t = this.theme;
     if (!p?.average || !(p.quantity > 0)) return;

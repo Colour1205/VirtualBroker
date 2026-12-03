@@ -24,7 +24,7 @@ ASSETS = {"/": ("index.html", "text/html; charset=utf-8"), "/terminal.css": ("te
           "/terminal.js": ("terminal.js", "text/javascript"), "/chart.js": ("chart.js", "text/javascript"),
           "/performance.js": ("performance.js", "text/javascript"), "/tips.js": ("tips.js", "text/javascript"),
           "/sizing.js": ("sizing.js", "text/javascript"), "/stream.js": ("stream.js", "text/javascript"), "/lab.js": ("lab.js", "text/javascript"),
-          "/indicators.js": ("indicators.js", "text/javascript"), "/backtest.js": ("backtest.js", "text/javascript"),
+          "/indicators.js": ("indicators.js", "text/javascript"), "/backtest.js": ("backtest.js", "text/javascript"), "/options.js": ("options.js", "text/javascript"),
           "/favicon.svg": ("favicon.svg", "image/svg+xml")}
 CSP = ("default-src 'self'; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; "
        "frame-ancestors 'none'; object-src 'none'")
@@ -93,6 +93,23 @@ def make_server(port, source):
                     raise ValueError(f"Unsupported interval {interval!r}")
                 bars = older_candles(terminal.feed, query.get("symbol", ["NVDA"])[0].upper(), interval, before, have)
                 return self.reply(200, {"bars": bars})
+            if url.path in ("/api/options", "/api/options/history", "/api/options/levels"):
+                provider = getattr(terminal, "options", None)
+                if provider is None:
+                    return self.reply(404, {"error": "Option chains are not available in this mode"})
+                symbol = query.get("symbol", ["NVDA"])[0].upper()
+                if url.path == "/api/options/levels":
+                    return self.reply(200, provider.levels(symbol, int(query.get("expiries", ["4"])[0]), float(query.get("width", ["0.12"])[0]),
+                                                           fresh=query.get("fresh", ["0"])[0] == "1"))
+                if url.path == "/api/options/history":
+                    start, end = int(query.get("start", ["0"])[0]), int(query.get("end", [str(2 ** 40)])[0])
+                    return self.reply(200, {"symbol": symbol, "points": provider.history(symbol, start, end)})
+                return self.reply(200, provider.chain(symbol, query.get("expiry", [None])[0], float(query.get("width", ["0.12"])[0]),
+                                                  fresh=query.get("fresh", ["0"])[0] == "1"))
+            if url.path == "/api/option-book":
+                if getattr(terminal, "option_book", None) is None:
+                    return self.reply(404, {"error": "There is no simulated option account in this mode"})
+                return self.reply(200, terminal.option_book.view())
             if url.path == "/api/strategies":
                 return self.reply(200, terminal.registry.describe())
             if match := re.fullmatch(r"/api/strategies/([a-z0-9_]+)/source", url.path):
@@ -202,6 +219,17 @@ def make_server(port, source):
             if path == "/api/strategies/reload":
                 terminal.registry.reload()
                 return self.reply(200, terminal.registry.describe())
+            if path.startswith("/api/option-"):
+                book = getattr(terminal, "option_book", None)
+                if book is None:
+                    return self.reply(404, {"error": "There is no simulated option account in this mode"})
+                if path == "/api/option-orders":
+                    return self.reply(200, {"order": book.place(data)})
+                if match := re.fullmatch(r"/api/option-orders/([a-f0-9]{12})/cancel", path):
+                    return self.reply(200, {"order": book.cancel(match[1])})
+                if match := re.fullmatch(r"/api/option-positions/([a-f0-9]{12})/close", path):
+                    return self.reply(200, {"order": book.close_position(match[1], str(data.get("request_id", "")))})
+                return self.reply(404, {"error": "Resource not found"})
             with terminal.lock:
                 if path == "/api/orders":
                     result = terminal.submit(data)

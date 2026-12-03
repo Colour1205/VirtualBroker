@@ -143,6 +143,26 @@ Candle sizes: 1m, 5m, 15m, 30m, 1h, 4h, 1D, 1W, 1M, 1Y (days, weeks, months and 
 
 ### Strategy lab
 
+### Options
+
+The **Options** tab under the chart shows the option chain for the chart's symbol: implied volatility, the call wall and put wall,
+max pain, the expected move to expiry, net gamma exposure (GEX) and the gamma flip, plus each strike's price, implied volatility,
+volume and open interest. Click prices to build an order (a single option or a vertical spread), see your simulated option
+positions, and read the recorded history of IV and walls.
+
+The **Option walls** indicator (Indicators menu, or "Walls on chart") draws faint bands behind the candles at the strikes with the
+most gamma exposure or open interest over the nearest expiries: red for calls above the price, green for puts below it. Settings:
+levels per side, rank by GEX or OI, number of expiries (1 to 8), max pain line, gamma flip line. Hover a band for its GEX,
+notional value, open interest and its share, volume, IV, the change in open interest since yesterday (once two days are
+recorded) and the split by expiry. GEX is gamma x open interest x 100 x price^2 x 1%, with calls positive and puts negative,
+which assumes customers are net long calls and short puts.
+
+Paper and Live read IBKR's chains (a delayed feed works: volatility and gamma are then computed from the last price). Debug mode
+shows a simulated chain, labelled as such. Every chain that is fetched is kept in `data/terminal/market/options.sqlite`.
+Orders for single options and vertical spreads are simulated in Paper and Debug. API: `GET /api/options?symbol=NVDA&expiry=20261218`,
+`GET /api/options/levels?symbol=NVDA&expiries=4`, `GET /api/options/history?symbol=NVDA`, `GET /api/option-book`,
+`POST /api/option-orders`.
+
 The **Strategy lab** page has four tools. "Training" means tuning a strategy's parameters; strategy files are never edited.
 
 | Tool | You give | It does |

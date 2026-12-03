@@ -83,6 +83,10 @@ export const INDICATORS = {
   boll: { label: "Bollinger Bands", short: "BB", pane: "price", desc: "A moving average with a band above and below it. The band widens when prices swing more. Touching an edge can mean the move is stretched.",
     params: [period(20), { key: "dev", label: "Std dev", value: 2, min: 0.5, max: 5, step: 0.5 }] },
   vwap: { label: "VWAP", short: "VWAP", pane: "price", params: [], desc: "Volume-weighted average price: the day's average price weighted by how much traded at each level. Often used as a fair-value line." },
+  optwalls: { label: "Option walls (GEX / OI)", short: "Walls", pane: "price", desc: "Faint bands behind the candles at the strikes with the most gamma exposure (GEX) or open interest, over the nearest expiries: red for calls above the price (resistance), green for puts below it (support). Darker means a bigger number. Hover a band for GEX, notional, OI, volume, IV and the change since yesterday.",
+    params: [{ key: "levels", label: "Levels per side", value: 5, min: 1, max: 20 }, { key: "rank", label: "Rank by (1 GEX, 0 OI)", value: 1, min: 0, max: 1 },
+      { key: "expiries", label: "Expiries", value: 4, min: 1, max: 8 }, { key: "maxpain", label: "Max pain (1/0)", value: 1, min: 0, max: 1 },
+      { key: "flip", label: "Gamma flip (1/0)", value: 1, min: 0, max: 1 }] },
   rsi: { label: "Relative Strength Index (RSI)", short: "RSI", pane: "sub", desc: "Momentum gauge from 0 to 100. Above 70 suggests the price rose too far too fast (overbought); below 30 suggests oversold.", params: [period(14, "Period", 100)] },
   macd: { label: "MACD", short: "MACD", pane: "sub", desc: "Moving Average Convergence Divergence: compares a fast and a slow average to show momentum. When the MACD line crosses above its signal line, momentum is turning up.", params: [
     { key: "fast", label: "Fast", value: 12, min: 2, max: 100 }, { key: "slow", label: "Slow", value: 26, min: 3, max: 200 },
@@ -96,6 +100,7 @@ export function compute(id, bars, p) {
     case "sma": return { lines: [{ name: `SMA ${p.period}`, values: sma(close, p.period) }] };
     case "ema": return { lines: [{ name: `EMA ${p.period}`, values: ema(close, p.period) }] };
     case "vwap": return { lines: [{ name: "VWAP", values: vwap(bars) }] };
+    case "optwalls": return { lines: [], title: "Option walls" };  // drawn by the chart from the option chain, not from candles
     case "boll": {
       const b = bollinger(close, p.period, p.dev);
       return { lines: [{ name: "Basis", values: b.mid, faint: true }, { name: "Upper", values: b.upper }, { name: "Lower", values: b.lower }],
